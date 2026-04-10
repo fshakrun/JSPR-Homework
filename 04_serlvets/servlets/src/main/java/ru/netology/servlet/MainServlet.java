@@ -1,64 +1,56 @@
 package ru.netology.servlet;
-
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import ru.netology.controller.PostController;
-import ru.netology.repository.PostRepository;
-import ru.netology.service.PostService;
 
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 public class MainServlet extends HttpServlet {
+  // контроллер, который будет управлять запросами и делегировать их в сервис
   private PostController controller;
-
-  private static final String GET = "GET";
-  private static final String POST = "POST";
-  private static final String DELETE = "DELETE";
-
-  private static final String POSTS = "/api/posts";
-  private static final String POSTS_ID_REGEX = "/api/posts/\\d+";
 
   @Override
   public void init() {
-    final var repository = new PostRepository();
-    final var service = new PostService(repository);
-    controller = new PostController(service);
+    ApplicationContext context =
+            new AnnotationConfigApplicationContext("ru.netology");
+
+    controller = context.getBean(PostController.class);
   }
 
   @Override
+// обработка http-запросов, определение маршрута и метода
   protected void service(HttpServletRequest req, HttpServletResponse resp) {
     try {
-      final var path = req.getRequestURI();
-      final var method = req.getMethod();
-
-      if (method.equals(GET) && path.equals(POSTS)) {
-        controller.all(resp);
+      final var path = req.getRequestURI(); // получаем uri запроса
+      final var method = req.getMethod(); // получаем метод запроса (get, post, delete и т.д.)
+// обработка маршрута для всех запросов
+      if (method.equals("GET") && path.equals("/api/posts")) {
+        controller.all(resp); // запрос для получения всех постов
         return;
       }
-
-      if (method.equals(GET) && path.matches(POSTS_ID_REGEX)) {
-        controller.getById(extractId(path), resp);
+      if (method.equals("GET") && path.matches("/api/posts/\\d+")) {
+// запрос для получения поста по id
+        final var id = Long.parseLong(path.substring(path.lastIndexOf("/"))); // извлекаем id из url
+        controller.getById(id, resp);
         return;
       }
-
-      if (method.equals(POST) && path.equals(POSTS)) {
-        controller.save(req.getReader(), resp);
+      if (method.equals("POST") && path.equals("/api/posts")) {
+        controller.save(req.getReader(), resp); // запрос на создание/обновление поста
         return;
       }
-
-      if (method.equals(DELETE) && path.matches(POSTS_ID_REGEX)) {
-        controller.removeById(extractId(path), resp);
+      if (method.equals("DELETE") && path.matches("/api/posts/\\d+")) {
+// запрос на удаление поста по id
+        final var id = Long.parseLong(path.substring(path.lastIndexOf("/"))); // извлекаем id из url
+        controller.removeById(id, resp);
         return;
       }
-
+// если не удалось найти подходящий маршрут, возвращаем 404 ошибку
       resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
     } catch (Exception e) {
-      e.printStackTrace();
-      resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+      e.printStackTrace(); // печатаем ошибку в случае исключений
+      resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR); // возвращаем ошибку сервера
     }
-  }
-
-  private long extractId(String path) {
-    return Long.parseLong(path.substring(path.lastIndexOf("/") + 1));
   }
 }
